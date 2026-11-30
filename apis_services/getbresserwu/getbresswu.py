@@ -71,7 +71,7 @@ def sendDataToMQTT(data):
         client.username_pw_set(mquser, mqpass)
     client.connect(broker, mqport, 60)
     topic = f'sensors/bresser_wu/{data[0]}'
-    ret = client.publish(topic, payload=data[1], qos=0, retain=False)
+    ret = client.publish(topic, payload=data[1], qos=0, retain=True)
     return ret
 
 
@@ -84,7 +84,7 @@ def sendAllDataToMQTTParent(data):
         client.username_pw_set(mquser, mqpass)
     client.connect(broker, mqport, 60)
     topic = 'sensors/bresser_wu'
-    ret = client.publish(topic, payload=data, qos=0, retain=False)
+    ret = client.publish(topic, payload=data, qos=0, retain=True)
     return ret
 
 

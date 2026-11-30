@@ -75,7 +75,7 @@ def sendDataToMQTT(data, hn, logdir):
             hn = 'ukmcalcserver'
         topic = f'servers/{hn}/pctused'
         print(hn, round(data, 2))
-        ret = client.publish(topic, payload=round(data,2), qos=0, retain=False)
+        ret = client.publish(topic, payload=round(data,2), qos=0, retain=True)
         writeLogEntry(logdir, f'sent {data}\n')
     except Exception as e:
         writeLogEntry(logdir, f'send {data} failed\n')

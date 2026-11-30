@@ -17,7 +17,7 @@ if [ $hr != $lhr ] ; then
     echo "lval=$val" >> ./lastdata.txt
 fi 
 [ $lval == 0 ] && valdiff=0
-mosquitto_pub -h metsatpi -u ${MQUSER} -P ${MQPASS} -t weather/bresser/rain_hourly_mm -m $valdiff -q 1 -i rainrate
+mosquitto_pub -h metsatpi -u ${MQUSER} -P ${MQPASS} -t weather/bresser/rain_hourly_mm -m $valdiff -q 1 -i rainrate -r
 ts=$(date +%Y-%m-%dT%H:%M:%SZ)
-mosquitto_pub -h metsatpi -u ${MQUSER} -P ${MQPASS} -t weather/bresser/time -m $ts -q 1 -i rainrate
+mosquitto_pub -h metsatpi -u ${MQUSER} -P ${MQPASS} -t weather/bresser/time -m $ts -q 1 -i rainrate -r 
 echo $(date) "posted $valdiff $val $lval"

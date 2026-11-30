@@ -108,7 +108,7 @@ def sendDataToMQTT(data):
     try:
         for ele in data:
             topic = f'sensors/bmp280/{ele}'
-            ret = client.publish(topic, payload=data[ele], qos=0, retain=False)
+            ret = client.publish(topic, payload=data[ele], qos=0, retain=True)
     except:
         log.info(f'problem sending {ele} value {data[ele]}')
     log.info(f'sent {data}')
