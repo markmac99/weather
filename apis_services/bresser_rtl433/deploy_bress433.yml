@@ -1,8 +1,8 @@
-- hosts: metsatpi
-  gather_facts: false
+- hosts: weatherpi3
+  gather_facts: true
   vars:
     srcdir: /mnt/c/Users/{{ lookup('env','USER' )}}/OneDrive/dev/weather/apis_services/bresser_rtl433
-    targdir: ~/source/bresser
+    targdir: source/bresser_rtl433
   environment: 
     LD_LIBRARY_PATH: /usr/local/lib
   tasks:
@@ -10,13 +10,13 @@
   - name: Copy files
     copy: src={{ item.src }} dest={{ item.dest }} mode={{ item.mode }}
     with_items:
-    - {src: '{{srcdir}}/bresser_rtl433.service', dest: '{{targdir}}/', mode: '644', backup: yes }
-    - {src: '{{srcdir}}/rtl_433.conf', dest: '{{targdir}}/', mode: '644', backup: yes }
-    - {src: '{{srcdir}}/installservice.sh', dest: '{{targdir}}/', mode: '744', backup: yes }
+    - {src: '{{srcdir}}/bresser_rtl433.service', dest: '~/{{targdir}}/', mode: '644', backup: yes }
+    - {src: '{{srcdir}}/rtl_433.conf', dest: '~/{{targdir}}/', mode: '644', backup: yes }
+    - {src: '{{srcdir}}/installservice.sh', dest: '~/{{targdir}}/', mode: '744', backup: yes }
 
   - name: update conf dir
     ansible.builtin.replace:
       path: '{{targdir}}/bresser_rtl433.service'
       regexp: "WORKINGDIR"
-      replace: "{{ ansible_env.HOME }}/source/bresser"
+      replace: "{{ ansible_env.HOME }}/{{targdir}}"
 
