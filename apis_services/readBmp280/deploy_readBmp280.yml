@@ -4,7 +4,8 @@
   vars:
     srcdir: "/mnt/c/Users/{{ lookup('env','USER' )}}/OneDrive/dev/weather/apis_services/readBmp280"
     targdir:  "{{ ansible_env.HOME }}/source/readbmp280"
-    logdir: "{{ ansible_env.HOME }}/weather/logs"
+    logdir: "{{ ansible_env.HOME }}/logs"
+    stopfile: /tmp/stopbmp280
   environment: 
     LD_LIBRARY_PATH: /usr/local/lib
   tasks:
@@ -15,51 +16,69 @@
     - {src: '{{srcdir}}/bmp280.service', dest: '{{targdir}}/', mode: '644', backup: yes }
     - {src: '{{srcdir}}/bmp280.sh', dest: '{{targdir}}/', mode: '744', backup: yes }
     - {src: '{{srcdir}}/installservice.sh', dest: '{{targdir}}/', mode: '744', backup: yes }
-    - {src: '{{srcdir}}/whConfig.py', dest: '{{targdir}}/', mode: '644', backup: yes }
-    - {src: '{{srcdir}}/mqConfig.py', dest: '{{targdir}}/', mode: '644', backup: yes }
     - {src: '{{srcdir}}/readBmp280.py', dest: '{{targdir}}/', mode: '644', backup: yes }
     - {src: '{{srcdir}}/requirements.txt', dest: '{{targdir}}/', mode: '644', backup: yes }
+    - {src: '{{srcdir}}/config.ini.sample', dest: '{{targdir}}/config.ini', mode: '644', backup: yes }
 
-  - name: update broker bmp280
+  - name: update broker 
     ansible.builtin.replace:
-      path: '{{targdir}}/mqConfig.py'
+      path: '{{targdir}}/config.ini'
       regexp: "someserver.net"
       replace: "metsatpi"
-  - name: update mquser bmp280
+  - name: update mquser 
     ansible.builtin.replace:
-      path: '{{targdir}}/mqConfig.py'
+      path: '{{targdir}}/config.ini'
       regexp: "someuser"
       replace: "sensors"
-  - name: update mqpasswd bmp280
+  - name: update mqpasswd 
     ansible.builtin.replace:
-      path: '{{targdir}}/mqConfig.py'
+      path: '{{targdir}}/config.ini'
       regexp: "changeme"
       replace: "{{ mqsenspassword }}"
 
-  - name: update SRCDIR
+  - name: update logdir
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "logdir ="
+      replace: "logdir = {{ logdir }}"
+  - name: update stop file in cfg
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "stopfile ="
+      replace: "stopfile = {{ stopfile }}"
+  - name: update stop file in service
+    ansible.builtin.replace:
+      path: '{{targdir}}/bmp280.service'
+      regexp: "STOPFILE"
+      replace: "{{ stopfile }}"
+  - name: update srcpath in service
     ansible.builtin.replace:
       path: '{{targdir}}/bmp280.service'
       regexp: "SRCDIR"
-      replace: " {{ targdir }}"
+      replace: "{{ targdir | expandvars }}"
 
-  - name: update logdir
+  - name: update SQL user
     ansible.builtin.replace:
-      path: '{{targdir}}/whConfig.py'
-      regexp: "~/weather/logs"
-      replace: "{{ logdir }}"
-
+      path: '{{targdir}}/config.ini'
+      regexp: "DBUSER"
+      replace: "wh1080"
   - name: update SQL password
     ansible.builtin.replace:
-      path: '{{targdir}}/whConfig.py'
-      regexp: "redacted"
+      path: '{{targdir}}/config.ini'
+      regexp: "DBPASSWORD"
       replace: "{{ wh1080dbpassword }}"
+  - name: update database name
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "DBNAME"
+      replace: "weather"
   - name: update primary DB
     ansible.builtin.replace:
-      path: '{{targdir}}/whConfig.py'
+      path: '{{targdir}}/config.ini'
       regexp: "PRIMARYDB"
       replace: "batchserver.markmcintyreastro.co.uk"
   - name: update backup DB
     ansible.builtin.replace:
-      path: '{{targdir}}/whConfig.py'
+      path: '{{targdir}}/config.ini'
       regexp: "BACKUPDB"
       replace: "localhost"
