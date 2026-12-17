@@ -1,0 +1,20 @@
+# Copyright Mark McIntyre 2026
+# config file for maplin_integration
+
+[site]
+stopfile = 
+logdir = 
+
+[mqtt]
+mqbroker = someserver.net
+mqusername = someuser
+mqpasswd = changeme
+mqport = 1883
+cafile = 
+
+[mysql]
+sqlhost = PRIMARYDB
+backuphost = BACKUPDB
+sqldb = DBNAME
+sqluser = DBUSER
+sqlpass = DBPASSWORD

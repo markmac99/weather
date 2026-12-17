@@ -1,0 +1,15 @@
+# copyright Mark McIntyre, 2023
+
+[Unit]
+Description=Push data from WH1080 to MQTT and MySQL
+After=network.target
+
+[Service]
+ExecStart=SRCDIR/getMaplinData.sh
+ExecStop=/usr/bin/touch STOPFILE
+Restart=always
+RestartSec=5
+User=pi
+
+[Install]
+WantedBy=multi-user.target

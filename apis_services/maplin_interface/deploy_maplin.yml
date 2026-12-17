@@ -1,0 +1,85 @@
+- hosts: weatherpi3
+  vars_files: 
+    - /mnt/c/Users/{{ lookup('env','USER' )}}/apikeys/mqvariables.enc
+  vars:
+    srcdir: "/mnt/c/Users/{{ lookup('env','USER' )}}/OneDrive/dev/weather/apis_services/maplin_interface"
+    targdir: "{{ ansible_env.HOME }}/source/maplinfeed"
+    logdir: "{{ ansible_env.HOME }}/logs"
+    stopfile: /tmp/stopmaplin
+  environment: 
+    LD_LIBRARY_PATH: /usr/local/lib
+  tasks:
+
+  - name: Copy files
+    copy: src={{ item.src }} dest={{ item.dest }} mode={{ item.mode }}
+    with_items:
+    - {src: '{{srcdir}}/installservice.sh', dest: '{{targdir}}/', mode: '744', backup: yes }
+    - {src: '{{srcdir}}/getMaplinData.sh', dest: '{{targdir}}/', mode: '744', backup: yes }
+    - {src: '{{srcdir}}/maplinData.py', dest: '{{targdir}}/', mode: '644', backup: yes }
+    - {src: '{{srcdir}}/weatherCalcs.py', dest: '{{targdir}}/', mode: '644', backup: yes }
+    - {src: '{{srcdir}}/requirements.txt', dest: '{{targdir}}/', mode: '644', backup: yes }
+    - {src: '{{srcdir}}/maplin.service', dest: '{{targdir}}/', mode: '644', backup: yes }
+    - {src: '{{srcdir}}/config.ini.sample', dest: '{{targdir}}/config.ini', mode: '644', backup: yes }
+
+  - name: update broker 
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "someserver.net"
+      replace: "metsatpi"
+  - name: update mquser 
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "someuser"
+      replace: "sensors"
+  - name: update mqpasswd 
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "changeme"
+      replace: "{{ mqsenspassword }}"
+
+  - name: update logdir
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "logdir ="
+      replace: "logdir = {{ logdir }}"
+  - name: update stop file in cfg
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "stopfile ="
+      replace: "stopfile = {{ stopfile }}"
+  - name: update stop file in service
+    ansible.builtin.replace:
+      path: '{{targdir}}/maplin.service'
+      regexp: "STOPFILE"
+      replace: "{{ stopfile }}"
+  - name: update srcpath in service
+    ansible.builtin.replace:
+      path: '{{targdir}}/maplin.service'
+      regexp: "SRCDIR"
+      replace: "{{ targdir | expandvars }}"
+
+  - name: update SQL user
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "DBUSER"
+      replace: "wh1080"
+  - name: update SQL password
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "DBPASSWORD"
+      replace: "{{ wh1080dbpassword }}"
+  - name: update database name
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "DBNAME"
+      replace: "weather"
+  - name: update primary DB
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "PRIMARYDB"
+      replace: "batchserver.markmcintyreastro.co.uk"
+  - name: update backup DB
+    ansible.builtin.replace:
+      path: '{{targdir}}/config.ini'
+      regexp: "BACKUPDB"
+      replace: "localhost"
