@@ -221,4 +221,4 @@ if __name__ == '__main__':
             log.info('stopping')
             os.remove(stopfile)
             exit(0)
-        sleep(60)
+        sleep(30)
