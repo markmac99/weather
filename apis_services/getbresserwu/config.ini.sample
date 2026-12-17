@@ -1,0 +1,25 @@
+# Copyright Mark McIntyre 2026
+# config file for getbresserwu
+
+[wunderground]
+apikey = 
+stationid = IKIDLI17
+
+[site]
+stopfile = 
+logdir = 
+altitude = 80
+
+[mqtt]
+mqbroker = someserver.net
+mqusername = someuser
+mqpasswd = changeme
+mqport = 1883
+cafile = 
+
+[mysql]
+sqlhost = PRIMARYDB
+backuphost = BACKUPDB
+sqldb = DBNAME
+sqluser = DBUSER
+sqlpass = DBPASSWORD

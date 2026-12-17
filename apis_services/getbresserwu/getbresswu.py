@@ -8,25 +8,21 @@ import time
 import datetime
 from openhab import OpenHAB
 import os
-import paho.mqtt.client as mqtt
+import configparser
+from paho.mqtt.publish import multiple
+import ssl
 import logging
 import sys
 import logging.handlers
 
-from mqConfig import readConfig
-from wuconfig import stationid, getWUkey, getOpenhabURL, getLogDir
-
 MAX_RETRIES = 20
-
 
 log = logging.getLogger()
 log.setLevel(logging.INFO)
 
 
-def setupLogging():
+def setupLogging(logdir):
     print('about to initialise logger')
-    logdir = os.path.expanduser(getLogDir())
-    os.makedirs(logdir, exist_ok=True)
 
     logfilename = os.path.join(logdir, 'getbresswu.log')
     handler = logging.handlers.TimedRotatingFileHandler(logfilename, when='midnight', interval=1) 
@@ -48,62 +44,18 @@ def setupLogging():
     return 
 
 
-# The MQTT callback function. It will be triggered when trying to connect to the MQTT broker
-def on_connect(client, userdata, flags, rc):
-    if rc == 0:
-        print("Connected success")
-    else:
-        print("Connected fail with code", rc)
-
-
-# the MQ publish function
-def on_publish(client, userdata, result):
-    #print('data published - {}'.format(result))
-    return
-
-
-def sendDataToMQTT(data):
-    broker, mqport, mquser, mqpass = readConfig()
-    client = mqtt.Client('bresser_wu')
-    client.on_connect = on_connect
-    client.on_publish = on_publish
-    if mquser != '':
-        client.username_pw_set(mquser, mqpass)
-    client.connect(broker, mqport, 60)
-    topic = f'sensors/bresser_wu/{data[0]}'
-    ret = client.publish(topic, payload=data[1], qos=0, retain=True)
-    return ret
-
-
-def sendAllDataToMQTTParent(data):
-    broker, mqport, mquser, mqpass = readConfig()
-    client = mqtt.Client('bresser_wu')
-    client.on_connect = on_connect
-    client.on_publish = on_publish
-    if mquser != '':
-        client.username_pw_set(mquser, mqpass)
-    client.connect(broker, mqport, 60)
-    topic = 'sensors/bresser_wu'
-    ret = client.publish(topic, payload=data, qos=0, retain=True)
-    return ret
-
-
-def correctForAltitude(press, temp, alti):
-    denom = temp + 273.15 + 0.0065 * alti
-    val = (1 - (0.0065 * alti)/denom)
-    press_sl = press * pow(val, -5.257)
-    return press_sl
-
-
-def getDataFromWU():
+def getDataFromWU(cfg):
     baseurl = 'https://api.weather.com/v2/pws/observations/current?'
-    wukey = getWUkey()
+    wukey = cfg['wunderground']['apikey']
+    stationid = cfg['wunderground']['stationid']
     url = f'{baseurl}stationId={stationid}&format=json&units=m&apiKey={wukey}&numericPrecision=decimal'
     r = requests.get(url)
     if r.status_code != 200:
         # Not successful. Assume Authentication Error
         log.info(f'Request Status Error: {str(r.status_code)}')
         return False
+
+    log.info('got data from Wunderground')
     data_dict = json.loads(r.text)['observations'][0]
     dtutc = data_dict['obsTimeUtc']
     solrad = data_dict['solarRadiation']
@@ -126,8 +78,6 @@ def getDataFromWU():
     lati = data_dict['lat']
     lngi = data_dict['lon']
 
-    #pressure = round(correctForAltitude(pressure, temp, 80),3) not needed
-
     if temp > 21.1111: # 70F
         feels_like = heatIndex
     elif temp < 16.1111: # 61
@@ -138,66 +88,65 @@ def getDataFromWU():
     log.info(f'{evt_time},{temp}, {feels_like}, {pressure}, {windSpeed}, {windGust},' 
         f'{windir}, {humid}, {uvidx}, {solrad}, {dewpt}, {precipRate},{precipTotal}')
 
-    # update openhab
-    try:
-        openhab = OpenHAB(getOpenhabURL())
-        if openhab:
-            OutsideTemp = openhab.get_item('OutsideTemp_wubr')
-            FeelsLike = openhab.get_item('OutsideFeelsLike_wubr')
-            RelPressure = openhab.get_item('RelPressure2')
-            OutsideTemp.state = temp
-            FeelsLike.state = feels_like
-            RelPressure.state = pressure
-        else:
-            log.info('problem connecting to openhab')
-    except:
-        log.info('problem connecting to openhab')
+    broker = cfg['mqtt']['mqbroker']
+    mqport = int(cfg['mqtt']['mqport'])
+    auth = {'username': cfg['mqtt']['mqusername'], 'password': cfg['mqtt']['mqpasswd']}
+    if int(mqport) == 8883:
+        tls = {'ca_certs':None, 'cert_reqs':ssl.CERT_REQUIRED, 'tls_version':ssl.PROTOCOL_TLS}
+    else:
+        tls = None
 
-    sendDataToMQTT(['outsideTemp', temp])
-    sendDataToMQTT(['feels_like', feels_like])
-    sendDataToMQTT(['pressure', pressure])
-    sendDataToMQTT(['precipTotal', precipTotal])
-    sendDataToMQTT(['precipRate', precipRate])
-    sendDataToMQTT(['windGust', windGust])
-    sendDataToMQTT(['windSpeed', windSpeed])
-    sendDataToMQTT(['windDir', windir])
-    sendDataToMQTT(['dewPoint', dewpt])
-    sendDataToMQTT(['humidity', humid])
-    sendDataToMQTT(['UVidx', uvidx])
-    sendDataToMQTT(['solarRadiation', solrad])
+    msgs = []
+    msgs.append(('sensors/bresser_wu/outsideTemp', temp, 1, True))
+    msgs.append(('sensors/bresser_wu/feels_like', feels_like, 1, True))
+    msgs.append(('sensors/bresser_wu/pressure', pressure, 1, True))
+    msgs.append(('sensors/bresser_wu/precipTotal', precipTotal, 1, True))
+    msgs.append(('sensors/bresser_wu/precipRate', precipRate, 1, True))
+    msgs.append(('sensors/bresser_wu/windGust', windGust, 1, True))
+    msgs.append(('sensors/bresser_wu/windSpeed', windSpeed, 1, True))
+    msgs.append(('sensors/bresser_wu/windDir', windir, 1, True))
+    msgs.append(('sensors/bresser_wu/dewPoint', dewpt, 1, True))
+    msgs.append(('sensors/bresser_wu/humidity', humid, 1, True))
+    msgs.append(('sensors/bresser_wu/UVidx', uvidx, 1, True))
+    msgs.append(('sensors/bresser_wu/solarRadiation', solrad, 1, True))
 
-    sendDataToMQTT(['obsTimeUtc', dtutc])
-    sendDataToMQTT(['lat', lati])
-    sendDataToMQTT(['lng', lngi])
-    sendDataToMQTT(['ele', elev])
+    msgs.append(('sensors/bresser_wu/obsTimeUtc', dtutc, 1, True))
+    msgs.append(('sensors/bresser_wu/lat', lati, 1, True))
+    msgs.append(('sensors/bresser_wu/lng', lngi, 1, True))
+    msgs.append(('sensors/bresser_wu/ele', elev, 1, True))
 
-    alldata = {"outsideTemp": temp, "feels_like": feels_like, "pressure": pressure, "precipTotal": precipTotal,
-                "precipRate": precipRate, "windGust": windGust, "windSpeed": windSpeed, "windDir": windir,
-                "dewPoint": dewpt, "humidity": humid, "UVIdx": uvidx, "solarRadiation": solrad, "obsTimeUtc": dtutc}
-    log.info('sending all data')
-    sendAllDataToMQTTParent(json.dumps(alldata))
-
+    client_id = 'bresser_wu'
+    multiple(msgs=msgs, hostname=broker, port=int(mqport), client_id=client_id, keepalive=60, auth=auth, tls=tls)
+    log.info('Done')
     return True
 
 
 if __name__ == '__main__':
-    stopfile = '/tmp/stopgetwu'
-    setupLogging()
-    log.info('===========')
-    log.info('Starting...')
+    # use RawConfigParser in case keys or passwords contain special characters
+    cfg = configparser.RawConfigParser()
+    here = os.path.split(__file__)[0]
+    cfg.read(os.path.join(here, 'config.ini'))
+
+    stopfile = os.path.expanduser(cfg['site']['stopfile'])
+    logdir = os.path.expanduser(cfg['site']['logdir'])
+    os.makedirs(logdir, exist_ok=True)
+    
+    setupLogging(logdir)
     if os.path.isfile(stopfile):
         os.remove(stopfile)
+    log.info('===========')
+    log.info('Starting...')
+
     runme = True
     while runme is True:
-        getDataFromWU()
+        timenext = datetime.datetime.now(tz=datetime.timezone.utc).timestamp() + 60
+        getDataFromWU(cfg)
         if os.path.isfile(stopfile):
             log.info('Exiting...')
             os.remove(stopfile)
             runme = False
             break
-        timenext = datetime.datetime.now(tz=datetime.timezone.utc).timestamp() + 61
         timenow = datetime.datetime.now(tz=datetime.timezone.utc).timestamp()
-        while timenow < timenext:
-            log.info(f'waiting {timenext - timenow:.0f} seconds')
-            time.sleep(5)
-            timenow = datetime.datetime.now(tz=datetime.timezone.utc).timestamp()
+        sleeptime = timenext - timenow
+        log.info('sleeping')
+        time.sleep(sleeptime)

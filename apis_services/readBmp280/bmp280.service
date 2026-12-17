@@ -7,6 +7,8 @@ ExecStart=SRCDIR/bmp280.sh
 ExecStop=/usr/bin/touch /tmp/stopbmp280
 Restart=always
 RestartSec=5
+User=pi
+Group=pi
 
 [Install]
 WantedBy=multi-user.target
