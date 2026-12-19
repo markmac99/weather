@@ -110,7 +110,7 @@ def getTempPressHum(prvdata = None):
         data = bme280.read_all()
         humidity, pressure, cTemp = data
         if prvdata:
-            if abs(cTemp - prvdata['temp_c_in']) > 5:
+            if abs(cTemp - prvdata['temp_c_in']) > 10:
                 log.info(f'temp diff too big - {cTemp} to {prvdata["temp_c_in"]}')
                 cTemp = prvdata['temp_c_in']
         cpressure = correctForAltitude(pressure, cTemp, float(cfg['site']['altitude']))
